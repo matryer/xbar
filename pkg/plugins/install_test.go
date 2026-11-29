@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -179,3 +180,34 @@ func TestGetInstalledPluginName(t *testing.T) {
 // const simplePlugin = `#!/bin/bash
 // echo "Hello, xbar."
 // `
+
+func TestInstallPersistsDefaultVariables(t *testing.T) {
+	const name = "task-monitor.5m.sh"
+	const script = `#!/bin/sh
+# <xbar.var>string(VAR_TASK_ID="sample-task"): Choose the task to monitor.</xbar.var>
+printf 'ready\n'
+`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]metadata.Plugin{
+			"plugin": {Filename: name, Files: []metadata.File{{Filename: name, Content: script}}},
+		})
+	}))
+	defer server.Close()
+	pluginDir := filepath.Join(t.TempDir(), "Application Support", "plugins")
+	installer := Installer{Client: server.Client(), PluginDir: pluginDir}
+	pluginURL, err := url.Parse(server.URL + "/" + name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	installed, err := installer.Install(pluginURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults, err := LoadVariableValues(pluginDir, installed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := defaults["VAR_TASK_ID"]; got != "sample-task" {
+		t.Fatalf("default VAR_TASK_ID = %v; want sample-task", got)
+	}
+}
