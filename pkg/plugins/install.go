@@ -144,7 +144,7 @@ func (i Installer) writePluginFiles(dstPath string, plugin metadata.Plugin) erro
 			for _, pluginVar := range plugin.Vars {
 				defaultVars[pluginVar.Name] = pluginVar.DefaultValue()
 			}
-			err := SaveVariableValues(i.PluginDir, pluginFile, defaultVars)
+			err := SaveVariableValues(i.PluginDir, filepath.Base(pluginFile), defaultVars)
 			if err != nil {
 				return errors.Wrap(err, "write default variables")
 			}
